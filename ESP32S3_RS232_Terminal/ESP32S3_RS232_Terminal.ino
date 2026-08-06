@@ -23,8 +23,9 @@
  * ── SSD1306 OLED Display (GME12864-11-12-14) ───────────────────────
  *   OLED VCC  →  3.3V
  *   OLED GND  →  GND
- *   OLED SDA  →  GPIO4
- *   OLED SCL  →  GPIO5
+ *   OLED SDA  →  GPIO1
+ *   OLED SCL  →  GPIO2
+ *   (GPIO4/5/6/7 are used by the on-board SD/TF card — do NOT use)
  *
  * Required Libraries (Arduino Library Manager):
  *   - arduinoWebSockets  by Markus Sattler   (search "WebSockets")
@@ -75,8 +76,8 @@
 #define OLED_WIDTH   128
 #define OLED_HEIGHT   64
 #define OLED_ADDR    0x3C
-#define OLED_SDA      4
-#define OLED_SCL      5
+#define OLED_SDA      1     // GPIO4/5/6/7 reserved for on-board SD card
+#define OLED_SCL      2
 #define OLED_RESET   -1
 
 // ─────────────────────────────────────────────────────────────────

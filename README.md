@@ -34,8 +34,10 @@ RS232 web terminal for **Waveshare ESP32-S3-ETH** board with W5500 Ethernet chip
 |----------|-------------|
 | VCC | 3.3V |
 | GND | GND |
-| SDA | GPIO4 |
-| SCL | GPIO5 |
+| SDA | GPIO1 |
+| SCL | GPIO2 |
+
+> **Note:** GPIO4/5/6/7 are used by the on-board SD/TF card, so the OLED uses GPIO1 (SDA) and GPIO2 (SCL) instead.
 
 #### W5500 Ethernet
 Already wired on-board via SPI (CS=GPIO14, SCK=GPIO12, MISO=GPIO13, MOSI=GPIO11, RST=GPIO9, INT=GPIO10)
@@ -148,7 +150,7 @@ If the OLED shows "Connecting..." forever:
 3. Verify W5500 chip is working (check for 3.3V on VCC)
 
 ### OLED shows "SSD1306 not found"
-- Verify wiring: SDA→GPIO4, SCL→GPIO5
+- Verify wiring: SDA→GPIO1, SCL→GPIO2
 - Check OLED I2C address (default 0x3C)
 - Firmware will continue without OLED if not detected
 
