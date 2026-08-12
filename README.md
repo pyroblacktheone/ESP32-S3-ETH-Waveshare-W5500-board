@@ -1,131 +1,91 @@
-# ESP32-S3-ETH RS232 Web Terminal
+# ESP32-S3-ETH Dual RS232 Web Terminal
 
-RS232 web terminal for **Waveshare ESP32-S3-ETH** board with W5500 Ethernet chip.
+Password-protected **dual** RS232 web terminal for the **Waveshare ESP32-S3-ETH**
+board (W5500 Ethernet). Two independent RS232 UARTs, each with its own browser
+terminal tab, live over WebSockets.
 
 ## Features
 
-- ✅ **Dual Connectivity**: Ethernet (DHCP) + WiFi Access Point
-- ✅ **Web-based xterm.js terminal** accessible via browser
-- ✅ **WebSocket bridge** between browser and RS232 UART
-- ✅ **OLED display** showing Ethernet IP and WiFi AP name
-- ✅ **Configurable WiFi AP** settings via web GUI (persists to flash)
-- ✅ **On-the-fly baud rate** changes from web interface
+- ✅ **Two independent RS232 terminals** — UART1 → *Terminal 01*, UART2 → *Terminal 02*
+- ✅ **Tab-based web UI** — switch between *RS232 Terminal 01* / *02* in one window;
+  each tab keeps its own scroll buffer when hidden
+- ✅ **Login wall** — every page requires a session cookie; unauthenticated
+  requests redirect to `/login`
+- ✅ **User management** (`/users`) — list, add and delete users (stored in NVS)
+- ✅ **Settings page** (`/settings`) — device name, WiFi SSID/password, and
+  per-terminal UART config (baud, TX pin, RX pin, enable/disable)
+- ✅ **Dual connectivity** — Ethernet (DHCP) + WiFi Access Point at the same time
+- ✅ **WebSocket bridge** (one per terminal) between browser and RS232
+- ✅ **On-the-fly baud** changes per terminal
+
+> **Note:** The OLED display support from earlier versions has been removed.
+
+## Default login
+
+| Field | Value |
+|-------|-------|
+| Username | `pyro` |
+| Password | `buckner` |
+
+The default account is seeded on first boot. Add or remove users on the
+**Users** page. (The last remaining account cannot be deleted.)
 
 ## Hardware
 
 ### Board
 **Waveshare ESP32-S3-ETH** (Amazon ASIN: B0DKXCGDT8)
-- ESP32-S3R8 chip
-- W5500 Ethernet controller (SPI)
-- 16MB Flash, OPI PSRAM
+- ESP32-S3R8 chip, W5500 Ethernet controller (SPI), 16MB Flash, OPI PSRAM
+- GPIOs broken out on a Raspberry-Pi-Pico–compatible 2×20 header (`H1` / `H2`)
 
-### Wiring
+### RS232 wiring — both modules land on the **same board edge (header H1)**
 
-#### RS232-TTL Module (Amazon ASIN: B0DLN3DQMN)
-| RS232-TTL Pin | ESP32-S3 Pin |
-|---------------|-------------|
-| RX | GPIO17 (TX) |
-| TX | GPIO16 (RX) |
-| VCC | 3.3V |
-| GND | GND |
+| Signal | Terminal 01 (UART1) | Terminal 02 (UART2) |
+|--------|---------------------|---------------------|
+| ESP32 **TX** → module RX | **GPIO17** (H1 pin 7) | **GPIO2** (H1 pin 15) |
+| ESP32 **RX** ← module TX | **GPIO16** (H1 pin 9) | **GPIO1** (H1 pin 16) |
+| VCC | 3.3V | 3.3V |
+| GND | GND | GND |
 
-#### OLED Display - SSD1306 128x64 (GME12864-11-12-14)
-| OLED Pin | ESP32-S3 Pin |
-|----------|-------------|
-| VCC | 3.3V |
-| GND | GND |
-| SDA | GPIO1 |
-| SCL | GPIO2 |
+**Why these pins for Terminal 02?**
+UART1 already lives on header **H1** (pins 7 & 9). To keep both RS232 modules on
+the *same physical connector* for wiring convenience, UART2 uses **GPIO2 (TX)**
+and **GPIO1 (RX)** — H1 pins 15 & 16, just below UART1. These were the old OLED
+I2C pins (now free) and they avoid every reserved pin:
 
-> **Note:** GPIO4/5/6/7 are used by the on-board SD/TF card, so the OLED uses GPIO1 (SDA) and GPIO2 (SCL) instead.
+- W5500 SPI → GPIO9–14
+- RGB LED → GPIO21
+- Reserved → GPIO18, GPIO33–37
 
-#### W5500 Ethernet
-Already wired on-board via SPI (CS=GPIO14, SCK=GPIO12, MISO=GPIO13, MOSI=GPIO11, RST=GPIO9, INT=GPIO10)
+Pins are configurable at runtime on the **Settings** page if you need to move them.
 
-## How to Use
+### W5500 Ethernet (already wired on-board)
+`CS=GPIO14  SCK=GPIO12  MISO=GPIO13  MOSI=GPIO11  RST=GPIO9  INT=GPIO10`
 
-### 1. Flash Firmware
+## Web interface
 
-**Option A: Single merged binary (easiest)**
-```bash
-esptool.py --chip esp32s3 --port /dev/ttyUSB0 --baud 921600 \
-  write_flash 0x0 Flash/ESP32S3_RS232_Terminal_merged.bin
-```
+After flashing the board:
+- Connects to your network via **Ethernet** (DHCP)
+- Broadcasts a **WiFi AP**: `ESP32-Terminal` / `terminal123`
 
-**Option B: Individual files**
-```bash
-esptool.py --chip esp32s3 --port /dev/ttyUSB0 --baud 921600 \
-  write_flash 0x0      Flash/bootloader.bin \
-              0x8000   Flash/partitions.bin \
-              0xE000   Flash/boot_app0.bin \
-              0x10000  Flash/ESP32S3_RS232_Terminal_app.bin
-```
+Browse to `http://<DHCP-IP>` (Ethernet) or `http://192.168.4.1` (WiFi AP),
+sign in, and you get:
 
-**Web Flasher (no install needed):**
-- **ESPboards.dev**: https://www.espboards.dev/tools/program/
-- Upload `ESP32S3_RS232_Terminal_merged.bin` at address `0x0`
+| Page | Path | Purpose |
+|------|------|---------|
+| Terminal | `/terminal` | Two tabs — *Terminal 01* / *02* |
+| Settings | `/settings` | Device name, WiFi, per-terminal UART config |
+| Users | `/users` | Add / delete login accounts |
+| Logout | `/logout` | Ends the session |
 
-### 2. Connect
-
-After flashing, the board will:
-- Connect to your network via **Ethernet** (DHCP) and show IP on OLED
-- Broadcast **WiFi AP**: `ESP32-Terminal` / `terminal123`
-
-**Access the terminal:**
-- Via Ethernet: `http://<DHCP-IP>`
-- Via WiFi: Connect to `ESP32-Terminal` AP, then browse to `http://192.168.4.1`
-
-### 3. Configure WiFi AP (Optional)
-
-Click the **⚙ WiFi** button on the web page to change:
-- AP SSID
-- AP Password (min 8 chars for WPA2, or type "OPEN" for open network)
-
-Settings are saved to flash and persist across reboots.
-
-## OLED Display
-
-**On boot:**
-```
-ESP32-S3-ETH
-RS232 Terminal
-─────────────
-Ethernet:
-Connecting...
-
-WiFi: ESP32-Terminal
-```
-
-**After Ethernet connects:**
-```
-ESP32-S3-ETH Term
-─────────────
-ETH: Connected
-192.168.
-100.200
-AP: ESP32-T..
-```
-
-**If Ethernet disconnected:**
-```
-ESP32-S3-ETH Term
-─────────────
-ETH: Disconnected
-
-WiFi AP Active:
-ESP32-Terminal
-192.168.4.1
-```
+Ports: HTTP `80`, WebSocket `81` (Terminal 01), WebSocket `82` (Terminal 02).
 
 ## Build from Source
 
 ### Requirements
 - Arduino IDE or arduino-cli
 - ESP32 core v3.x or later
-- Libraries (Arduino Library Manager):
-  - `arduinoWebSockets` by Markus Sattler
-  - `Adafruit SSD1306`
-  - `Adafruit GFX`
+- Library (Arduino Library Manager): `arduinoWebSockets` by Markus Sattler
+  (`WiFi`, `WebServer`, `ETH`, `SPI`, `Preferences` ship with the ESP32 core)
 
 ### Arduino IDE Settings
 - **Board**: ESP32S3 Dev Module
@@ -141,34 +101,36 @@ arduino-cli compile \
   ESP32S3_RS232_Terminal/
 ```
 
-## Troubleshooting
+## Flash Firmware
 
-### Ethernet not getting DHCP IP
-If the OLED shows "Connecting..." forever:
-1. Check Ethernet cable connection
-2. Try changing `ETH_PHY_ADDR` from `1` to `0` in the source code (line 58)
-3. Verify W5500 chip is working (check for 3.3V on VCC)
-
-### OLED shows "SSD1306 not found"
-- Verify wiring: SDA→GPIO1, SCL→GPIO2
-- Check OLED I2C address (default 0x3C)
-- Firmware will continue without OLED if not detected
-
-### WiFi AP not visible
-- SSID might be hidden if custom name has special characters
-- Default credentials: `ESP32-Terminal` / `terminal123`
-- Try resetting saved settings by re-flashing
+**Single merged binary (easiest)**
+```bash
+esptool.py --chip esp32s3 --port /dev/ttyUSB0 --baud 921600 \
+  write_flash 0x0 Flash/ESP32S3_RS232_Terminal_merged.bin
+```
+> The prebuilt binaries in `Flash/` correspond to the *previous* single-terminal
+> firmware. Rebuild from source (above) to get this dual-terminal version.
 
 ## Default Settings
 
 | Parameter | Default Value |
 |-----------|--------------|
+| Login user / pass | `pyro` / `buckner` |
 | WiFi AP SSID | `ESP32-Terminal` |
 | WiFi AP Password | `terminal123` |
 | WiFi AP IP | `192.168.4.1` |
-| RS232 Baud Rate | 115200 |
-| WebSocket Port | 81 |
+| Terminal 01 UART | GPIO17 (TX) / GPIO16 (RX) @ 115200 |
+| Terminal 02 UART | GPIO2 (TX) / GPIO1 (RX) @ 115200 |
 | HTTP Port | 80 |
+| WebSocket Ports | 81 (T01), 82 (T02) |
+
+## Security notes
+
+- Passwords are stored in the device's NVS flash in plaintext (typical for
+  hobby ESP32 firmware). Do not reuse important passwords.
+- The HTTP pages are session-protected; the WebSocket data ports (81/82) are
+  open on the LAN, matching the original design. Keep the device on a trusted
+  network.
 
 ## License
 
